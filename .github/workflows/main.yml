@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# Cancel superseded runs for the same PR (but never for branch pushes, which may deploy snapshots)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     name: "build (JDK ${{ matrix.java_version }}, Guava ${{ matrix.guava_version }})"
@@ -27,8 +32,12 @@ jobs:
           - java_version: '17'
             guava_version: '33.5.0-jre'
             snapshot: 1
+          # Guava version only affects the Guava module: for MIN version, build just that
+          - guava_version: '25.1-jre'
+            maven_modules: '-pl guava -am'
     env:
-      JAVA_OPTS: "-XX:+TieredCompilation -XX:TieredStopAtLevel=1"
+      # Maven reads MAVEN_OPTS (not JAVA_OPTS); C1-only JIT is faster for short-lived build JVMs
+      MAVEN_OPTS: "-XX:+TieredCompilation -XX:TieredStopAtLevel=1"
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Set up JDK
@@ -46,8 +55,9 @@ jobs:
     - name: Build and Test
       # 29-Nov-2024, tatu: Note: build and test are combined due to odd failures when the two
       #   were separate ("java.lang.AbstractMethodError").
-      run: ./mvnw -B -ff -ntp -Dversion.guava=${{ matrix.guava_version }} clean package surefire:test
+      run: ./mvnw -B -ff -ntp -T 1C ${{ matrix.maven_modules }} -Dversion.guava=${{ matrix.guava_version }} clean package surefire:test
     - name: Extract project Maven version
+      if: ${{ github.event_name != 'pull_request' && matrix.snapshot }}
       id: projectVersion
       run: echo "version=$(./mvnw org.apache.maven.plugins:maven-help-plugin:3.5.1:evaluate -DforceStdout -Dexpression=project.version -q)" >> $GITHUB_OUTPUT
     - name: Deploy snapshot
@@ -59,7 +69,8 @@ jobs:
       run: ./mvnw -B -q -ff -DskipTests -ntp source:jar deploy
     - name: Generate code coverage
       if: ${{ github.event_name != 'pull_request' && matrix.snapshot && endsWith(steps.projectVersion.outputs.version, '-SNAPSHOT') }}
-      run: ./mvnw -B -q -ff -ntp test
+      # Tests already ran (with JaCoCo agent) in "Build and Test": just render reports, no re-run
+      run: ./mvnw -B -q -ff -ntp jacoco:report
     - name: Publish code coverage
       if: ${{ github.event_name != 'pull_request' && matrix.snapshot && endsWith(steps.projectVersion.outputs.version, '-SNAPSHOT') }}
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
