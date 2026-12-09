@@ -55,7 +55,7 @@ jobs:
     - name: Build and Test
       # 29-Nov-2024, tatu: Note: build and test are combined due to odd failures when the two
       #   were separate ("java.lang.AbstractMethodError").
-      run: ./mvnw -B -ff -ntp ${{ matrix.maven_modules }} -Dversion.guava=${{ matrix.guava_version }} clean package surefire:test
+      run: ./mvnw -B -ff -ntp -T 1C ${{ matrix.maven_modules }} -Dversion.guava=${{ matrix.guava_version }} clean package surefire:test
     - name: Extract project Maven version
       if: ${{ github.event_name != 'pull_request' && matrix.snapshot }}
       id: projectVersion
