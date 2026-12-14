@@ -13,6 +13,7 @@ import tools.jackson.databind.*;
 import tools.jackson.databind.deser.NullValueProvider;
 import tools.jackson.databind.deser.impl.NullsConstantProvider;
 import tools.jackson.databind.deser.std.StdDeserializer;
+import tools.jackson.databind.exc.InvalidDefinitionException;
 import tools.jackson.databind.jsontype.TypeDeserializer;
 import tools.jackson.databind.type.LogicalType;
 import tools.jackson.databind.type.MapLikeType;
@@ -113,7 +114,20 @@ public class RangeMapDeserializer<T extends RangeMap<Comparable<?>, Object>>
     {
         KeyDeserializer kd = keyDeserializer;
         if (kd == null) {
-            kd = ctxt.findKeyDeserializer(type.getKeyType(), property);
+            try {
+                kd = ctxt.findKeyDeserializer(type.getKeyType(), property);
+            } catch (InvalidDefinitionException e) {
+                // With default typing, a RangeMap read as Object loses its endpoint type.
+                JavaType endpointType = type.getKeyType().containedType(0);
+                if (endpointType != null && endpointType.hasRawClass(Comparable.class)
+                        && endpointType.equals(e.getType())) {
+                    throw InvalidDefinitionException.from(ctxt.getParser(),
+                            e.getOriginalMessage() + ". Cannot infer the RangeMap endpoint type from"
+                            + " string keys. Specify a concrete endpoint type, for example RangeMap<Integer, Object>.",
+                            endpointType).withCause(e);
+                }
+                throw e;
+            }
         }
         ValueDeserializer<?> valueDeser = elementDeserializer;
         final JavaType vt = type.getContentType();

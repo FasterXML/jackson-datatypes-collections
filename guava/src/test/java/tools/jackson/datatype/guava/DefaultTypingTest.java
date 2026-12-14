@@ -20,6 +20,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.exc.InvalidDefinitionException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -573,8 +574,7 @@ public class DefaultTypingTest extends ModuleTestBase
     /* Tests: RangeMap
     /*
     /* NOTE: RangeSet / ImmutableRangeSet not covered: `RangeSetSerializer`
-    /*   does not implement `serializeWithType()`. RangeMap is not covered
-    /*   as `Object`-typed value (no key deserializer for `Comparable`).
+    /*   does not implement `serializeWithType()`.
     /**********************************************************************
      */
 
@@ -591,6 +591,23 @@ public class DefaultTypingTest extends ModuleTestBase
         roundTrip(mapper, ImmutableRangeMap.copyOf(rangeMap),
                 new TypeReference<ImmutableRangeMap<Integer, String>>() { });
         // RangeMap with `Object` values only as POJO property, see `testRangeMapsInPojo`
+    }
+
+    // [datatypes-collections#246]
+    @ParameterizedTest
+    @EnumSource(value = DefaultTyping.class, names = { "NON_FINAL", "OBJECT_AND_NON_CONCRETE" })
+    public void testRangeMapAsObject(DefaultTyping typing) throws Exception
+    {
+        ObjectMapper mapper = mapper(typing);
+        RangeMap<Integer, Object> rangeMap = TreeRangeMap.create();
+        rangeMap.put(Range.closed(1, 5), "a");
+        rangeMap.put(Range.open(10, 20), 42);
+        String json = mapper.writerFor(Object.class).writeValueAsString(rangeMap);
+
+        InvalidDefinitionException e = assertThrows(InvalidDefinitionException.class,
+                () -> mapper.readValue(json, Object.class));
+        verifyException(e, "RangeMap");
+        verifyException(e, "endpoint type");
     }
 
     @ParameterizedTest
