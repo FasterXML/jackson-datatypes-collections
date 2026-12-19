@@ -11,6 +11,13 @@ Modules:
 === Releases ===
 ------------------------------------------------------------------------
 
+3.4.0 (not yet released)
+
+#246: (guava) Improve error message when `RangeMap` cannot be deserialized as
+  `Object` with default typing (endpoint type not known)
+ (reported by @pjfanning)
+ (fixed by @jakezwang)
+
 3.3.1 (13-Dec-2026)
 
 No changes since 3.3.0

@@ -45,6 +45,9 @@ PJ Fanning (@pjfanning)
 * Reported #243: (guava) `HashCode` cannot be deserialized as `Object` / base type
   with default typing
  [3.3.0]
+* Reported #246: (guava) `RangeMap` cannot be deserialized as `Object` with default
+  typing (no key deserializer for `Comparable`)
+ [3.4.0]
 
 Vanya (@vanyamanko)
 
@@ -73,3 +76,8 @@ Jaehong Park (@PHJ2000)
   each value as `{}` when root type is given
  [3.3.0]
 
+Jake Wang (@jakezwang)
+
+* Fixed #246: (guava) Improve error message when `RangeMap` cannot be deserialized
+  as `Object` with default typing
+ [3.4.0]
