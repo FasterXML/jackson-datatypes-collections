@@ -1,5 +1,7 @@
 package tools.jackson.datatype.primitive_collections_base.ser.map;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 
@@ -47,15 +49,25 @@ public abstract class PrimitiveRefMapSerializer<T, V>
         ValueSerializer<Object> vs = ((_valueSerializer == null) && containedType.useStaticType())
                 ? ctxt.findValueSerializer(containedType) : _valueSerializer;
         //noinspection ObjectEqualit
-        if (vts == _valueTypeSerializer && vs == _valueSerializer) {
+        if (property == _property && vts == _valueTypeSerializer && vs == _valueSerializer) {
             return this;
         }
         return withResolved(vts, property, vs);
     }
 
+    protected boolean _suppressNulls(SerializationContext ctxt)
+    {
+        JsonInclude.Value incl = findIncludeOverrides(ctxt, _property, _type.getRawClass());
+        return incl != null && incl.getContentInclusion() == JsonInclude.Include.NON_NULL;
+    }
+
     protected void _serializeValue(V value, JsonGenerator gen, SerializationContext ctxt)
         throws JacksonException
     {
+        if (value == null) {
+            ctxt.defaultSerializeNullValue(gen);
+            return;
+        }
         ValueSerializer<Object> valueSer = _valueSerializer;
         if (valueSer == null) {
             Class<?> cc = value.getClass();

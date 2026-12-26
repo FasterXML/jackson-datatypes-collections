@@ -26,9 +26,12 @@ public final class PrimitiveRefMapSerializers
 
         @Override
         protected void serializeEntries(CharObjectMap<V> value, JsonGenerator g, SerializationContext ctxt) {
+            final boolean suppressNulls = _suppressNulls(ctxt);
             value.forEachKeyValue((k, v) -> {
-                g.writeName(String.valueOf(k));
-                _serializeValue(v, g, ctxt);
+                if (v != null || !suppressNulls) {
+                    g.writeName(String.valueOf(k));
+                    _serializeValue(v, g, ctxt);
+                }
             });
         }
 
@@ -43,7 +46,7 @@ public final class PrimitiveRefMapSerializers
 
         @Override
         public boolean isEmpty(SerializationContext ctxt, CharObjectMap<V> value) {
-            return value.isEmpty();
+            return value.isEmpty() || (_suppressNulls(ctxt) && value.allSatisfy(v -> v == null));
         }
     }
 
