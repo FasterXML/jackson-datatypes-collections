@@ -7,10 +7,12 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import tools.jackson.databind.AnnotationIntrospector;
 import tools.jackson.databind.BeanProperty;
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.SerializationConfig;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.introspect.AnnotatedMember;
+import tools.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import tools.jackson.databind.ser.jdk.MapSerializer;
 import tools.jackson.datatype.fastutil.util.ContentSerializers;
 import tools.jackson.datatype.primitive_collections_base.ser.map.PrimitiveMapSerializer;
@@ -36,11 +38,28 @@ public abstract class FastutilPrimitiveMapSerializer<T> extends PrimitiveMapSeri
     public ValueSerializer<?> createContextual(SerializationContext ctxt, BeanProperty property)
     {
         if (_requiresStandardSerializer(ctxt, property)) {
-            return MapSerializer.construct(ctxt.constructType(handledType()),
-                    false, null, null, null, null, null, null)
-                .createContextual(ctxt, property);
+            return _standardSerializer(ctxt, property);
         }
         return this;
+    }
+
+    @Override
+    public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint)
+    {
+        // The standard serializer can also describe key and value types
+        _standardSerializer(visitor.getContext(), null)
+            .acceptJsonFormatVisitor(visitor, typeHint);
+    }
+
+    private ValueSerializer<Object> _standardSerializer(SerializationContext ctxt,
+            BeanProperty property)
+    {
+        @SuppressWarnings("unchecked")
+        ValueSerializer<Object> ser = (ValueSerializer<Object>) MapSerializer
+                .construct(ctxt.constructType(handledType()),
+                        false, null, null, null, null, null, null)
+                .createContextual(ctxt, property);
+        return ser;
     }
 
     protected boolean _requiresStandardSerializer(SerializationContext ctxt, BeanProperty property)

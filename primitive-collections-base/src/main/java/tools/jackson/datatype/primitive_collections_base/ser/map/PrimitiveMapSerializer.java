@@ -7,6 +7,7 @@ import tools.jackson.core.type.WritableTypeId;
 
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import tools.jackson.databind.jsontype.TypeSerializer;
 import tools.jackson.databind.ser.std.StdSerializer;
 
@@ -40,6 +41,12 @@ public abstract class PrimitiveMapSerializer<T> extends StdSerializer<T>
         gen.writeStartObject(value);
         serializeEntries(value, gen, ctxt);
         gen.writeEndObject();
+    }
+
+    @Override
+    public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint)
+    {
+        visitor.expectMapFormat(typeHint);
     }
 
     protected abstract void serializeEntries(T value, JsonGenerator gen, SerializationContext ctxt)

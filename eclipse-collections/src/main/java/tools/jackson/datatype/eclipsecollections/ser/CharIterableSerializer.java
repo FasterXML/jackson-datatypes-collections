@@ -5,7 +5,10 @@ import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonToken;
 
 import tools.jackson.core.type.WritableTypeId;
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.jsonFormatVisitors.JsonFormatTypes;
+import tools.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.jsontype.TypeSerializer;
 import tools.jackson.databind.ser.std.StdSerializer;
@@ -58,6 +61,13 @@ public final class CharIterableSerializer extends StdSerializer<CharIterable> {
             g.writeString(chars, 0, chars.length);
         }
         typeSer.writeTypeSuffix(g, ctxt, typeIdDef);
+    }
+
+    @Override
+    public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint)
+    {
+        // Same as databind reports for char[]
+        visitArrayFormat(visitor, typeHint, JsonFormatTypes.STRING);
     }
 
     private void writeContentsAsArray(CharIterable value, JsonGenerator g)
