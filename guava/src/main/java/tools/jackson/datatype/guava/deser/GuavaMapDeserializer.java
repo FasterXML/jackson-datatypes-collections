@@ -9,6 +9,8 @@ import tools.jackson.databind.deser.std.ContainerDeserializerBase;
 import tools.jackson.databind.jsontype.TypeDeserializer;
 import tools.jackson.databind.type.LogicalType;
 import tools.jackson.databind.util.AccessPattern;
+import tools.jackson.databind.util.IgnorePropertiesUtil;
+import tools.jackson.datatype.guava.util.IgnoralsHelper;
 
 public abstract class GuavaMapDeserializer<T>
     extends ContainerDeserializerBase<T>
@@ -29,6 +31,14 @@ public abstract class GuavaMapDeserializer<T>
      * is the type deserializer that can handle it
      */
     protected final TypeDeserializer _valueTypeDeserializer;
+
+    /**
+     * Keys to skip, as specified by annotations of the property; {@code null} if none.
+     * Only assigned while contextualizing.
+     *
+     * @since 3.4
+     */
+    protected IgnorePropertiesUtil.Checker _inclusionChecker;
 
     /*
     /**********************************************************************
@@ -113,16 +123,19 @@ public abstract class GuavaMapDeserializer<T>
 
         NullValueProvider nuller = findContentNullProvider(ctxt, property, valueDeser);
 
-        // !!! 08-Aug-2019, tatu: TODO: null skipping? Ignored properties?
-        
+        IgnorePropertiesUtil.Checker checker = IgnoralsHelper.findInclusionChecker(ctxt, property);
+
         if ((_keyDeserializer == keyDeser) && (_valueDeserializer == valueDeser)
                 && (_valueTypeDeserializer == valueTypeDeser)
                 && (_nullProvider == nuller)
+                && (checker == null) && (_inclusionChecker == null)
                 ) {
             return this;
         }
         
-        return withResolved(keyDeser, valueDeser, valueTypeDeser, nuller);
+        GuavaMapDeserializer<T> deser = withResolved(keyDeser, valueDeser, valueTypeDeser, nuller);
+        deser._inclusionChecker = checker;
+        return deser;
     }
 
     /*

@@ -16,6 +16,8 @@ import tools.jackson.databind.deser.std.ContainerDeserializerBase;
 import tools.jackson.databind.jsontype.TypeDeserializer;
 import tools.jackson.databind.type.LogicalType;
 import tools.jackson.databind.util.ClassUtil;
+import tools.jackson.databind.util.IgnorePropertiesUtil;
+import tools.jackson.datatype.guava.util.IgnoralsHelper;
 import tools.jackson.datatype.guava.util.NullElementHelper;
 
 import com.google.common.collect.ImmutableList;
@@ -49,6 +51,14 @@ public abstract class GuavaMultimapDeserializer<T extends Multimap<Object, Objec
      * to be reported before adding.
      */
     private final boolean _rejectsNullValues;
+
+    /**
+     * Keys to skip, as specified by annotations of the property; {@code null} if none.
+     * Only assigned while contextualizing.
+     *
+     * @since 3.4
+     */
+    protected IgnorePropertiesUtil.Checker _inclusionChecker;
 
     public GuavaMultimapDeserializer(JavaType type, KeyDeserializer keyDeserializer,
             TypeDeserializer elementTypeDeserializer, ValueDeserializer<?> elementDeserializer) {
@@ -139,8 +149,11 @@ public abstract class GuavaMultimapDeserializer<T extends Multimap<Object, Objec
         // [datatypes-collections#211]: Handle @JsonFormat(with = ACCEPT_SINGLE_VALUE_AS_ARRAY)
         Boolean unwrapSingle = findFormatFeature(ctxt, property, Multimap.class,
                 JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY);
-        return _createContextual(_containerType, kd, vtd, valueDeser, creatorMethod,
+        GuavaMultimapDeserializer<?> deser = (GuavaMultimapDeserializer<?>) _createContextual(
+                _containerType, kd, vtd, valueDeser, creatorMethod,
                 findContentNullProvider(ctxt, property, valueDeser), unwrapSingle);
+        deser._inclusionChecker = IgnoralsHelper.findInclusionChecker(ctxt, property);
+        return deser;
     }
 
     protected abstract ValueDeserializer<?> _createContextual(JavaType t,
@@ -176,6 +189,9 @@ public abstract class GuavaMultimapDeserializer<T extends Multimap<Object, Objec
         }
 
         for (; currToken == JsonToken.PROPERTY_NAME; currToken = p.nextToken()) {
+            if (_skipIgnored(p)) {
+                continue;
+            }
             final Object key;
             if (_keyDeserializer != null) {
                 key = _keyDeserializer.deserializeKey(p.currentName(), ctxt);
@@ -201,6 +217,9 @@ public abstract class GuavaMultimapDeserializer<T extends Multimap<Object, Objec
 
         final T multimap = createMultimap();
         while (p.nextToken() != JsonToken.END_OBJECT) {
+            if (_skipIgnored(p)) {
+                continue;
+            }
             final Object key;
             if (_keyDeserializer != null) {
                 key = _keyDeserializer.deserializeKey(p.currentName(), ctxt);
@@ -222,6 +241,17 @@ public abstract class GuavaMultimapDeserializer<T extends Multimap<Object, Objec
             }
         }
         return _convertToTarget(ctxt, multimap);
+    }
+
+    // Skips the entry at current property name if its key is to be ignored
+    private boolean _skipIgnored(JsonParser p) throws JacksonException
+    {
+        if (_inclusionChecker == null || !_inclusionChecker.shouldIgnore(p.currentName())) {
+            return false;
+        }
+        p.nextToken();
+        p.skipChildren();
+        return true;
     }
 
     /**

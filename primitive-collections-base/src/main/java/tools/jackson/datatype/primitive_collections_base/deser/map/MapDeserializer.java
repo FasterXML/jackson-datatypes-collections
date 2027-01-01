@@ -1,14 +1,20 @@
 package tools.jackson.datatype.primitive_collections_base.deser.map;
 
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 
 import tools.jackson.databind.*;
+import tools.jackson.databind.introspect.AnnotatedMember;
 import tools.jackson.databind.jsontype.TypeDeserializer;
+import tools.jackson.databind.util.IgnorePropertiesUtil;
 
 /**
  * @author yawkat
@@ -59,6 +65,15 @@ public class MapDeserializer<T, I, K extends KeyHandler<K>, V extends ValueHandl
 
     // null if this is the identity function
     private final BiFunction<DeserializationContext, I, T> _finish;
+
+    /**
+     * Keys to skip, as specified by {@code @JsonIgnoreProperties} or
+     * {@code @JsonIncludeProperties} of the property; {@code null} if none.
+     * Only assigned while contextualizing.
+     *
+     * @since 3.4
+     */
+    protected IgnorePropertiesUtil.Checker _inclusionChecker;
 
     public MapDeserializer(K keyHandler, V valueHandler,
             TypeHandlerPair<I, K, V> typeHandlerPair, Function<I, T> finish) {
@@ -136,12 +151,39 @@ public class MapDeserializer<T, I, K extends KeyHandler<K>, V extends ValueHandl
     {
         K kc = _keyHandler.createContextualKey(ctxt, property);
         V vc = _valueHandler.createContextualValue(ctxt, property);
+        IgnorePropertiesUtil.Checker checker = _findInclusionChecker(ctxt, property);
         //noinspection ObjectEquality
-        if (kc == _keyHandler && vc == _valueHandler) {
+        if (kc == _keyHandler && vc == _valueHandler
+                && checker == null && _inclusionChecker == null) {
             return this;
-        } else {
-            return withResolved(kc, vc);
         }
+        MapDeserializer<T, ?, ?, ?> deser = withResolved(kc, vc);
+        deser._inclusionChecker = checker;
+        return deser;
+    }
+
+    // Same rules as for `java.util` maps
+    private IgnorePropertiesUtil.Checker _findInclusionChecker(DeserializationContext ctxt,
+            BeanProperty property)
+    {
+        final AnnotatedMember member = (property == null) ? null : property.getMember();
+        if (member == null) {
+            return null;
+        }
+        final AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
+        final DeserializationConfig config = ctxt.getConfig();
+        Set<String> ignored = null;
+        JsonIgnoreProperties.Value ignorals = intr.findPropertyIgnoralByName(config, member);
+        if (ignorals != null) {
+            ignored = IgnorePropertiesUtil.combineNamesToIgnore(ignored,
+                    ignorals.findIgnoredForDeserialization());
+        }
+        Set<String> included = null;
+        JsonIncludeProperties.Value inclusions = intr.findPropertyInclusionByName(config, member);
+        if (inclusions != null) {
+            included = IgnorePropertiesUtil.combineNamesToInclude(included, inclusions.getIncluded());
+        }
+        return IgnorePropertiesUtil.buildCheckerIfNeeded(ignored, included);
     }
 
     @Override
@@ -190,6 +232,10 @@ public class MapDeserializer<T, I, K extends KeyHandler<K>, V extends ValueHandl
             // Must point to field name now
             String fieldName = p.currentName();
             p.nextToken();
+            if (_inclusionChecker != null && _inclusionChecker.shouldIgnore(fieldName)) {
+                p.skipChildren();
+                continue;
+            }
             deserializeEntry(target, ctxt, fieldName, p);
         }
     }
