@@ -344,8 +344,10 @@ public final class FastutilMapDeserializers
             if (nuller == deser._nuller) {
                 return deser;
             }
-            return new FastutilMapDeserializer<>(_mapType, deser._keyHandler, deser._valueHandler,
-                    _typeHandlerPair, _construction, nuller);
+            FastutilMapDeserializer<T, I, K, V> withNuller = new FastutilMapDeserializer<>(_mapType,
+                    deser._keyHandler, deser._valueHandler, _typeHandlerPair, _construction, nuller);
+            withNuller._inclusionChecker = deser._inclusionChecker;
+            return withNuller;
         }
 
         @Override
