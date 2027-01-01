@@ -14,9 +14,12 @@ import tools.jackson.core.JsonToken;
 import tools.jackson.core.type.WritableTypeId;
 
 import tools.jackson.databind.BeanProperty;
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.jsonFormatVisitors.JsonFormatTypes;
+import tools.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import tools.jackson.databind.jsontype.TypeSerializer;
 import tools.jackson.databind.ser.jdk.CollectionSerializer;
 import tools.jackson.databind.ser.std.StdSerializer;
@@ -326,6 +329,13 @@ public final class PrimitiveCollectionSerializers
         {
             ValueSerializer<?> std = _standardSerializerIfNeeded(ctxt, property, char.class);
             return (std == null) ? this : std;
+        }
+
+        @Override
+        public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint)
+        {
+            // Same as databind reports for char[]
+            visitArrayFormat(visitor, typeHint, JsonFormatTypes.STRING);
         }
 
         @Override
