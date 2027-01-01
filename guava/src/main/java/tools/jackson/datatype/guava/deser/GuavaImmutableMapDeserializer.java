@@ -45,10 +45,14 @@ abstract class GuavaImmutableMapDeserializer<T extends ImmutableMap<Object, Obje
         for (; p.currentToken() == JsonToken.PROPERTY_NAME; p.nextToken()) {
             // Must point to field name now
             String fieldName = p.currentName();
+            if (_inclusionChecker != null && _inclusionChecker.shouldIgnore(fieldName)) {
+                p.nextToken();
+                p.skipChildren();
+                continue;
+            }
             Object key = (keyDes == null) ? fieldName : keyDes.deserializeKey(fieldName, ctxt);
             // And then the value...
             JsonToken t = p.nextToken();
-            // 28-Nov-2010, tatu: Should probably support "ignorable properties" in future...
             Object value;            
             if (t == JsonToken.VALUE_NULL) {
                 if (!_skipNullValues) {
