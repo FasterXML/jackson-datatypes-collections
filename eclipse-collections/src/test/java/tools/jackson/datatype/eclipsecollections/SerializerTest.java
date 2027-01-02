@@ -2,6 +2,7 @@ package tools.jackson.datatype.eclipsecollections;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 import tools.jackson.core.type.TypeReference;
@@ -118,6 +119,59 @@ public final class SerializerTest extends ModuleTestBase {
     public void primitiveMaps() throws Exception
     {
         DeserializerTest.primitiveMaps0(MAPPER, true);
+    }
+
+    // [jackson-datatypes-collections#250]
+    static class PrimitiveMapBean {
+        @JsonInclude(content = JsonInclude.Include.NON_NULL)
+        public IntObjectMap<String> filtered;
+
+        @JsonInclude(content = JsonInclude.Include.ALWAYS)
+        public IntObjectMap<String> unfiltered;
+
+        PrimitiveMapBean(IntObjectMap<String> values) {
+            filtered = unfiltered = values;
+        }
+    }
+
+    @Test
+    public void primitiveMapNullValues() {
+        IntObjectMap<String> values = IntObjectMaps.mutable.of(1, "a", 2, null);
+        assertEquals(MAPPER.readTree(a2q("{'1':'a','2':null}")),
+                MAPPER.readTree(MAPPER.writeValueAsString(values)));
+    }
+
+    @Test
+    public void primitiveMapNullInclusionPerProperty() {
+        PrimitiveMapBean bean = new PrimitiveMapBean(IntObjectMaps.mutable.of(1, "a", 2, null));
+        assertEquals(MAPPER.readTree(a2q("{'filtered':{'1':'a'},'unfiltered':{'1':'a','2':null}}")),
+                MAPPER.readTree(MAPPER.writeValueAsString(bean)));
+    }
+
+    @Test
+    public void primitiveMapNullInclusionByDefault() {
+        ObjectMapper mapper = mapperBuilder()
+                .changeDefaultPropertyInclusion(incl -> incl.withContentInclusion(JsonInclude.Include.NON_NULL))
+                .build();
+        IntObjectMap<String> values = IntObjectMaps.mutable.of(1, null);
+        assertEquals("{}", mapper.writeValueAsString(values));
+        assertEquals(mapper.readTree(a2q("{'filtered':{},'unfiltered':{'1':null}}")),
+                mapper.readTree(mapper.writeValueAsString(new PrimitiveMapBean(values))));
+    }
+
+    static class NonEmptyPrimitiveMapBean {
+        @JsonInclude(value = JsonInclude.Include.NON_EMPTY, content = JsonInclude.Include.NON_NULL)
+        public IntObjectMap<String> values;
+    }
+
+    @Test
+    public void primitiveMapEmptyAfterNullFiltering() {
+        NonEmptyPrimitiveMapBean bean = new NonEmptyPrimitiveMapBean();
+        bean.values = IntObjectMaps.mutable.of(1, null);
+        assertEquals("{}", MAPPER.writeValueAsString(bean));
+
+        bean.values = IntObjectMaps.mutable.of(1, null, 2, "");
+        assertEquals(a2q("{'values':{'2':''}}"), MAPPER.writeValueAsString(bean));
     }
 
     @Test
