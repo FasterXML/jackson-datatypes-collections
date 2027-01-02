@@ -17,6 +17,7 @@ import tools.jackson.databind.type.MapLikeType;
 import tools.jackson.databind.type.MapType;
 import tools.jackson.databind.type.ReferenceType;
 
+import tools.jackson.datatype.guava.deser.HashBiMapDeserializer;
 import tools.jackson.datatype.guava.deser.*;
 import tools.jackson.datatype.guava.deser.multimap.list.ArrayListMultimapDeserializer;
 import tools.jackson.datatype.guava.deser.multimap.list.LinkedListMultimapDeserializer;
@@ -194,20 +195,12 @@ public class GuavaDeserializers
                     valueDeserializer, valueTypeDeserializer, null);
         }
 
-        // XxxBiMap types?
-        if (BiMap.class.isAssignableFrom(raw)) {
-            if (EnumBiMap.class.isAssignableFrom(raw)) {
-                // !!! TODO
-            }
-            if (EnumHashBiMap.class.isAssignableFrom(raw)) {
-                // !!! TODO
-            }
-            if (HashBiMap.class.isAssignableFrom(raw)) {
-                // !!! TODO
-            }
-            // !!! TODO default
+        // Mutable BiMap types: only `HashBiMap` for now, also used for `BiMap` itself
+        // !!! TODO: `EnumBiMap`, `EnumHashBiMap`
+        if (raw == BiMap.class || raw == HashBiMap.class) {
+            return new HashBiMapDeserializer(type, keyDeserializer,
+                    valueDeserializer, valueTypeDeserializer, null);
         }
-
 
         return null;
     }
